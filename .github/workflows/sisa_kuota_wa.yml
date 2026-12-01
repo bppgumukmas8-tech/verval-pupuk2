@@ -1,8 +1,8 @@
 name: Sisa Kuota WA 
 #update 25 September 2026
 on:
-  schedule:
-    - cron: '0 20 * * *'  # Run daily at 02:00 AM WIB
+#  schedule:
+#    - cron: '0 20 * * *'  # Run daily at 02:00 AM WIB
   workflow_dispatch:  # Manual trigger
 
 jobs:
