@@ -3,8 +3,8 @@ name: Tebus Petani
 # update 25 September 2026
 
 on:
-  schedule:
-    - cron: '0 18 * * *'   # 01.00 WIB
+#  schedule:
+#    - cron: '0 18 * * *'   # 01.00 WIB
   workflow_dispatch:
 
 jobs:
