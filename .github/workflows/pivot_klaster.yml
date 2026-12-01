@@ -1,9 +1,9 @@
 name: Rekap Klaster Status Otomatis
 #update 25 September 2026
 on:
-  schedule:
+#  schedule:
     # Jam 18:00 UTC = 00:00 WIB (setengah jam setelah rekap utama)
-    - cron: "0 18 * * *"
+#    - cron: "0 18 * * *"
   workflow_dispatch:
 
 jobs:
