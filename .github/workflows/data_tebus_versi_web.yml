@@ -1,9 +1,9 @@
 name: Data Tebus Versi Web Otomatis
 # update1
 on:
-  schedule:
+#  schedule:
     # Jam 16:30 UTC = 23:30 WIB (setelah script data tebus pubers)
-    - cron: "30 16 * * *"
+#    - cron: "30 16 * * *"
   workflow_dispatch:
 
 jobs:
