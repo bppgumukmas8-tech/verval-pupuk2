@@ -1,9 +1,9 @@
 name: Rekap Penebusan Bulanan Otomatis
 # update1
 on:
-  schedule:
+#  schedule:
     # Jam 16:00 UTC = 23:00 WIB
-    - cron: "0 16 * * *"
+#    - cron: "0 16 * * *"
   workflow_dispatch:
 
 jobs:
