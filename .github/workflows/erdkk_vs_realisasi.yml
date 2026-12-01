@@ -1,9 +1,9 @@
 name: Analisis ERDKK vs Realisasi Otomatis
 #update 25 September 2026
 on:
-  schedule:
+#  schedule:
     # Jam 18:00 UTC = 01:00 WIB (setelah semua script lain)
-    - cron: "0 18 * * *"
+#    - cron: "0 18 * * *"
   workflow_dispatch:
 
 jobs:
