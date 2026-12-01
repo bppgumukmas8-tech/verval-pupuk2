@@ -1,8 +1,8 @@
 name: Pivot Data Verval Pupuk
 #update 25 September 2026
 on:
-  schedule:
-    - cron: '0 18 * * *'
+#  schedule:
+#    - cron: '0 18 * * *'
   workflow_dispatch:
 
 jobs:
