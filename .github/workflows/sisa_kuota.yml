@@ -2,8 +2,8 @@ name: 🧮 Sisa Kuota Pupuk
 # update 25 September 2026
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 16 * * *'  # 23:00 WIB
+#  schedule:
+#    - cron: '0 16 * * *'  # 23:00 WIB
 
 jobs:
   calculate:
