@@ -375,6 +375,25 @@ def format_data_sheet(ws_data):
 # FUNGSI UTAMA
 # ============================
 def process_data_for_web():
+    # --- TAMBAHAN BARU: Ambil konfigurasi di paling atas ---
+    # Ambil kredensial dan inisialisasi gc di sini agar bisa baca config
+    creds_json = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+    if not creds_json:
+        raise ValueError("❌ SECRET GOOGLE_APPLICATION_CREDENTIALS_JSON TIDAK TERBACA")
+    
+    credentials = Credentials.from_service_account_info(
+        json.loads(creds_json),
+        scopes=[
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive",
+        ],
+    )
+    gc_awal = gspread.authorize(credentials)
+    
+    # Timpa variabel global dengan nilai dari sheet config
+    global FOLDER_ID, SPREADSHEET_ID
+    FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis(gc_awal)
+    # -------------------------------------------------------
     print("=" * 60)
     print("🚀 PROSES CLEANING & REORDERING DATA UNTUK WEB")
     print("=" * 60)
