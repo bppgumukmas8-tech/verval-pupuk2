@@ -826,7 +826,7 @@ def process_data_for_web():
             print(f"   🧹 Membersihkan {DATA_SHEET_NAME} sebelum upload data...")
             clear_sheet_contents(ws_data)
             
-                        # Upload data ke Data_Gabungan (DENGAN CHUNKING)
+            # Upload data ke Data_Gabungan (DENGAN CHUNKING)
             print(f"   📤 Mengupload data ke {DATA_SHEET_NAME} (mode chunking)...")
             
             print(f"   📝 Menyiapkan data: {len(combined_df):,} baris")
@@ -871,7 +871,7 @@ def process_data_for_web():
             
             print(f"   ✅ Data berhasil diupload: {total_rows:,} baris × {len(data_to_upload.columns)} kolom")
             
-                except Exception as e:
+            except Exception as e:
             print(f"   ❌ Gagal mengupload ke Google Sheets: {str(e)}")
             send_email_notification(
                 "UPLOAD DATA WEB GAGAL",
@@ -880,7 +880,7 @@ def process_data_for_web():
             )
             sys.exit(1)   # <-- Ini yang bikin GitHub Actions jadi MERAH
 
-        # ... (bagian email dan logging tetap sama) ...
+            # ... (bagian email dan logging tetap sama) ...
 
     except Exception as e:
         # ... (bagian error handling tetap sama) ...
