@@ -34,6 +34,42 @@ DATA_SHEET_NAME = "Data_Gabungan"  # Nama sheet untuk data
 INFO_SHEET_NAME = "Sheet1"  # Nama sheet untuk info update
 
 # ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis(gc_client):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    print("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        master_sh = gc_client.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil FOLDER_ID (B6) & SPREADSHEET_ID (B7)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        folder_id = sheet_tahun.cell(6, 2).value
+        spreadsheet_id = sheet_tahun.cell(7, 2).value
+        
+        if not folder_id or not spreadsheet_id:
+            raise ValueError(f"❌ Folder ID (B6) atau Spreadsheet ID (B7) di sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 FOLDER_ID: {folder_id}")
+        print(f"📊 SPREADSHEET_ID: {spreadsheet_id}")
+        
+        return folder_id, spreadsheet_id
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi: {e}")
+
+# ============================
 # LOAD EMAIL CONFIGURATION FROM SECRETS
 # ============================
 def load_email_config():
@@ -372,6 +408,10 @@ def process_data_for_web():
         )
 
         gc = gspread.authorize(credentials)
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        global FOLDER_ID, SPREADSHEET_ID
+        FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis(gc)
+        # -----------------------------------------------
         excel_files = download_excel_files(FOLDER_ID, save_folder="data_web")
         print(f"📁 Berhasil download {len(excel_files)} file Excel")
 
