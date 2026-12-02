@@ -15,33 +15,28 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 # ============================
-# KONFIGURASI OPTIMASI DATA BESAR
+# KONFIGURASI DINAMIS (BARU)
 # ============================
-FOLDER_ID = "1AXQdEUW1dXRcdT0m0QkzvT7ZJjN0Vt4E"  # Folder Google Drive
-SAVE_FOLDER = "data_bulanan"  # Folder lokal di runner
-SPREADSHEET_ID = "1wcfplBgnpZmYZR-I6p774DZKBjz8cG326F8Z_EK4KDM"
-SHEET_NAME = "Rekap_Gabungan"
+SAVE_FOLDER = "data_bulanan"  # Folder lokal di runner (tetap)
+MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw" # ID Spreadsheet Konfigurasi Rujukan Anda
 
-# Optimasi untuk data besar
-BATCH_SIZE = 3000  # Ukuran batch untuk API requests
-MAX_RETRIES = 3  # Maks percobaan retry
-RETRY_DELAY = 2  # Delay antar retry (detik)
-BUFFER_ROWS = 1000  # Buffer untuk resize worksheet
+# Optimasi untuk data besar (tetap)
+BATCH_SIZE = 3000  
+MAX_RETRIES = 3  
+RETRY_DELAY = 2  
+BUFFER_ROWS = 1000  
 
 # ============================
-# LOAD CREDENTIALS DAN KONFIGURASI EMAIL DARI SECRETS
+# LOAD CREDENTIALS DAN KONFIGURASI EMAIL DARI SECRETS (TETAP)
 # ============================
-# Load Google credentials dari secret
 creds_json = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
 if not creds_json:
     raise ValueError("❌ SECRET GOOGLE_APPLICATION_CREDENTIALS_JSON TIDAK TERBACA")
 
-# Load email configuration dari secrets
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")
 SENDER_EMAIL_PASSWORD = os.getenv("SENDER_EMAIL_PASSWORD")
 RECIPIENT_EMAILS = os.getenv("RECIPIENT_EMAILS")
 
-# Validasi email configuration
 if not SENDER_EMAIL:
     raise ValueError("❌ SECRET SENDER_EMAIL TIDAK TERBACA")
 if not SENDER_EMAIL_PASSWORD:
@@ -49,13 +44,11 @@ if not SENDER_EMAIL_PASSWORD:
 if not RECIPIENT_EMAILS:
     raise ValueError("❌ SECRET RECIPIENT_EMAILS TIDAK TERBACA")
 
-# Parse recipient emails
 try:
     recipient_list = json.loads(RECIPIENT_EMAILS)
 except json.JSONDecodeError:
     recipient_list = [email.strip() for email in RECIPIENT_EMAILS.split(",")]
 
-# KONFIGURASI EMAIL
 EMAIL_CONFIG = {
     "smtp_server": "smtp.gmail.com",
     "smtp_port": 587,
@@ -74,6 +67,51 @@ credentials = Credentials.from_service_account_info(
 
 gc = gspread.authorize(credentials)
 drive_service = build("drive", "v3", credentials=credentials)
+
+# ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis():
+    print("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        # 1. Buka Spreadsheet Master Config
+        master_sh = gc.open_by_key(MASTER_CONFIG_ID)
+        
+        # 2. Baca Sheet 'pupuk' untuk melihat tahun aktif
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        # Mengambil cell B1 (row 1, col 2)
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 3. Buka sheet sesuai tahun aktif (misal '2026')
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        
+        # 4. Ambil FOLDER_ID (B2) dan SPREADSHEET_ID (B3)
+        folder_id = sheet_tahun.cell(2, 2).value
+        spreadsheet_id = sheet_tahun.cell(3, 2).value
+        
+        if not folder_id or not spreadsheet_id:
+            raise ValueError(f"❌ Folder ID (B2) atau Spreadsheet ID (B3) di sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 FOLDER_ID: {folder_id}")
+        print(f"📊 SPREADSHEET_ID: {spreadsheet_id}")
+        
+        return folder_id, spreadsheet_id
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan sheet tahun '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi dinamis: {e}")
+
+# Panggil fungsi dan timpa variabel lama
+FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis()
+
+# SHEET_NAME tetap statis sesuai permintaan (tidak berubah)
+SHEET_NAME = "Rekap_Gabungan"
 
 # ============================
 # FUNGSI BERSIHKAN NIK
