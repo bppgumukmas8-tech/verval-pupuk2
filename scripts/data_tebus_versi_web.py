@@ -409,9 +409,13 @@ def process_data_for_web():
 
         gc = gspread.authorize(credentials)
         # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
-        global FOLDER_ID, SPREADSHEET_ID
-        FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis(gc)
+        # Jangan pakai 'global', cukup buat variabel lokal baru
+        folder_id_dinamis, spreadsheet_id_dinamis = ambil_konfigurasi_dinamis(gc)
         # -----------------------------------------------
+        
+        # Timpa variabel lama dengan variabel dinamis yang baru didapat
+        FOLDER_ID = folder_id_dinamis
+        SPREADSHEET_ID = spreadsheet_id_dinamis
         excel_files = download_excel_files(FOLDER_ID, save_folder="data_web")
         print(f"📁 Berhasil download {len(excel_files)} file Excel")
 
