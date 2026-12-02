@@ -826,35 +826,59 @@ def process_data_for_web():
             print(f"   🧹 Membersihkan {DATA_SHEET_NAME} sebelum upload data...")
             clear_sheet_contents(ws_data)
             
-            # Upload data ke Data_Gabungan
-            print(f"   📤 Mengupload data ke {DATA_SHEET_NAME}...")
+                        # Upload data ke Data_Gabungan (DENGAN CHUNKING)
+            print(f"   📤 Mengupload data ke {DATA_SHEET_NAME} (mode chunking)...")
             
-            # PERBAIKAN: Tambahkan header sebagai baris pertama
-            # Buat DataFrame dengan header di baris pertama
-            print(f"   📝 Menyiapkan data: {len(combined_df):,} baris + 1 baris header")
+            print(f"   📝 Menyiapkan data: {len(combined_df):,} baris")
             
-            # Buat DataFrame dengan header
-            data_with_header = pd.DataFrame(columns=new_column_order)
+            # Convert semua nilai ke string
+            data_to_upload = combined_df.astype(str)
             
-            # Isi dengan data
-            data_with_header = pd.concat([data_with_header, combined_df], ignore_index=True)
+            # Pastikan kapasitas baris mencukupi
+            needed_rows = len(data_to_upload) + 1  # +1 untuk header
+            if ws_data.row_count < needed_rows:
+                print(f"   📏 Menambah baris: {ws_data.row_count} -> {needed_rows}")
+                ws_data.add_rows(needed_rows - ws_data.row_count)
             
-            # Convert semua nilai ke string untuk menghindari format yang tidak konsisten
-            data_with_header = data_with_header.astype(str)
+            # Upload dengan CHUNKING untuk menghindari error 500
+            chunk_size = 20000
+            total_rows = len(data_to_upload)
+            total_chunks = (total_rows + chunk_size - 1) // chunk_size
             
-            # Upload data dengan set_with_dataframe - TANPA MENAMBAH HEADER LAGI
-            # Karena set_with_dataframe akan menulis header otomatis
-            print(f"   ⬆️  Uploading {len(data_with_header):,} baris ke Google Sheets...")
-            set_with_dataframe(ws_data, data_with_header, include_index=False, include_column_header=True)
+            for i in range(0, total_rows, chunk_size):
+                chunk = data_to_upload.iloc[i:i + chunk_size]
+                chunk_num = (i // chunk_size) + 1
+                
+                # Baris 1 = header, baris 2+ = data
+                start_row = 1 if i == 0 else i + 2
+                include_header = (i == 0)
+                
+                print(f"   ⬆️  Upload chunk {chunk_num}/{total_chunks} ({len(chunk):,} baris, start row {start_row})...")
+                
+                set_with_dataframe(
+                    ws_data,
+                    chunk,
+                    row=start_row,
+                    col=1,
+                    include_index=False,
+                    include_column_header=include_header
+                )
+                
+                print(f"   ✅ Chunk {chunk_num}/{total_chunks} berhasil")
             
-            # Format data sheet
+            # Format data sheet setelah semua chunk selesai
             format_data_sheet(ws_data)
             
-            print(f"   ✅ Data berhasil diupload: {len(combined_df):,} baris × {len(combined_df.columns)} kolom")
+            print(f"   ✅ Data berhasil diupload: {total_rows:,} baris × {len(data_to_upload.columns)} kolom")
             
-        except Exception as e:
+                except Exception as e:
             print(f"   ❌ Gagal mengupload ke Google Sheets: {str(e)}")
-            raise
+            send_email_notification(
+                "UPLOAD DATA WEB GAGAL",
+                f"Gagal upload ke Google Sheets:\n{str(e)}",
+                is_success=False
+            )
+            sys.exit(1)   # <-- Ini yang bikin GitHub Actions jadi MERAH
 
         # ... (bagian email dan logging tetap sama) ...
 
