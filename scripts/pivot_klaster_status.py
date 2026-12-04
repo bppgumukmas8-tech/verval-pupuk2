@@ -41,6 +41,44 @@ HEADER_FORMAT = {
 }
 
 # ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis(gc_client):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    print("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        master_sh = gc_client.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil ID & URL (B15, B16, B17)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        folder_id = sheet_tahun.cell(15, 2).value
+        kecamatan_url = sheet_tahun.cell(16, 2).value
+        kios_url = sheet_tahun.cell(17, 2).value
+        
+        if not folder_id or not kecamatan_url or not kios_url:
+            raise ValueError(f"❌ ID/URL di cell B15, B16, atau B17 pada sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 FOLDER_ID: {folder_id}")
+        print(f"📊 KECAMATAN_SHEET_URL: {kecamatan_url}")
+        print(f"📊 KIOS_SHEET_URL: {kios_url}")
+        
+        return folder_id, kecamatan_url, kios_url
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi: {e}")
+
+# ============================
 # LOAD EMAIL CONFIGURATION FROM SECRETS
 # ============================
 def load_email_config():
@@ -666,7 +704,10 @@ def process_verval_pupuk_by_klaster():
         )
 
         gc = gspread.authorize(credentials)
-
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        global FOLDER_ID, KECAMATAN_SHEET_URL, KIOS_SHEET_URL
+        FOLDER_ID, KECAMATAN_SHEET_URL, KIOS_SHEET_URL = ambil_konfigurasi_dinamis(gc)
+        # -----------------------------------------------
         # Download files
         excel_files = download_excel_files_from_drive(credentials, FOLDER_ID)
         print(f"📁 Ditemukan {len(excel_files)} file Excel")
