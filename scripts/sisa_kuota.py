@@ -24,6 +24,44 @@ REALISASI_FOLDER_ID = "1AXQdEUW1dXRcdT0m0QkzvT7ZJjN0Vt4E"
 OUTPUT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1-UWjT-N5iRwFwpG-yVLiSxmyONn0VWoLESDPfchmDTk/edit"
 
 # ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis(gc_client):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    print("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        master_sh = gc_client.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil ID & URL (B25, B26, B27)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        erdkk_folder_id = sheet_tahun.cell(25, 2).value
+        realisasi_folder_id = sheet_tahun.cell(26, 2).value
+        output_sheet_url = sheet_tahun.cell(27, 2).value
+        
+        if not erdkk_folder_id or not realisasi_folder_id or not output_sheet_url:
+            raise ValueError(f"❌ ID/URL di cell B25, B26, atau B27 pada sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 ERDKK_FOLDER_ID: {erdkk_folder_id}")
+        print(f"📁 REALISASI_FOLDER_ID: {realisasi_folder_id}")
+        print(f"📊 OUTPUT_SHEET_URL: {output_sheet_url}")
+        
+        return erdkk_folder_id, realisasi_folder_id, output_sheet_url
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi: {e}")
+
+# ============================
 # EMAIL CONFIG (DARI SECRETS)
 # ============================
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")
@@ -1003,7 +1041,10 @@ def process_step_by_step():
         )
         
         gc = gspread.authorize(credentials)
-        
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        global ERDKK_FOLDER_ID, REALISASI_FOLDER_ID, OUTPUT_SHEET_URL
+        ERDKK_FOLDER_ID, REALISASI_FOLDER_ID, OUTPUT_SHEET_URL = ambil_konfigurasi_dinamis(gc)
+        # -----------------------------------------------
         all_temp_files = []
         
         # ============================================
