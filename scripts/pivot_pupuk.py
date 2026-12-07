@@ -44,6 +44,44 @@ BULAN_URUTAN = [
 ]
 
 # ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis(gc_client):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    print("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        master_sh = gc_client.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil ID & URL (B20, B21, B22)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        folder_id = sheet_tahun.cell(20, 2).value
+        main_sheet_url = sheet_tahun.cell(21, 2).value
+        monthly_sheet_url = sheet_tahun.cell(22, 2).value
+        
+        if not folder_id or not main_sheet_url or not monthly_sheet_url:
+            raise ValueError(f"❌ ID/URL di cell B20, B21, atau B22 pada sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 FOLDER_ID: {folder_id}")
+        print(f"📊 MAIN_SHEET_URL: {main_sheet_url}")
+        print(f"📊 MONTHLY_SHEET_URL: {monthly_sheet_url}")
+        
+        return folder_id, main_sheet_url, monthly_sheet_url
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi: {e}")
+
+# ============================
 # FUNGSI EMAIL
 # ============================
 def send_email_notification(subject, message, is_success=True):
@@ -619,7 +657,10 @@ def process_verval_pupuk_data_optimized():
     )
 
     gc = gspread.authorize(credentials)
-
+    # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+    global FOLDER_ID, MAIN_SHEET_URL, MONTHLY_SHEET_URL
+    FOLDER_ID, MAIN_SHEET_URL, MONTHLY_SHEET_URL = ambil_konfigurasi_dinamis(gc)
+    # -----------------------------------------------
     try:
         # Download files dari Google Drive
         excel_files = download_excel_files_from_drive(credentials, FOLDER_ID)
