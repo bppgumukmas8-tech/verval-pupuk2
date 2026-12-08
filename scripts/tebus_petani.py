@@ -39,6 +39,46 @@ SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
 ]
 
+# ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis(gc_client):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    log("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        master_sh = gc_client.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        log(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil ID & URL (B34, B35, B36, B37)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        erdkk_folder_id = sheet_tahun.cell(34, 2).value
+        realisasi_folder_id = sheet_tahun.cell(35, 2).value
+        output_spreadsheet_id = sheet_tahun.cell(36, 2).value
+        output_spreadsheet_url = sheet_tahun.cell(37, 2).value
+        
+        if not erdkk_folder_id or not realisasi_folder_id or not output_spreadsheet_id or not output_spreadsheet_url:
+            raise ValueError(f"❌ ID/URL di cell B34, B35, B36, atau B37 pada sheet '{tahun_aktif}' kosong.")
+            
+        log(f"📁 ERDKK_FOLDER_ID: {erdkk_folder_id}")
+        log(f"📁 REALISASI_FOLDER_ID: {realisasi_folder_id}")
+        log(f"📊 OUTPUT_SPREADSHEET_ID: {output_spreadsheet_id}")
+        log(f"🔗 OUTPUT_SPREADSHEET_URL: {output_spreadsheet_url}")
+        
+        return erdkk_folder_id, realisasi_folder_id, output_spreadsheet_id, output_spreadsheet_url
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi: {e}")
+
 # =====================================================
 # UTIL + DEBUG
 # =====================================================
@@ -215,6 +255,11 @@ def main():
         drive = init_drive()
         gc = init_gspread()
 
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        global ERDKK_FOLDER_ID, REALISASI_FOLDER_ID, OUTPUT_SPREADSHEET_ID, OUTPUT_SPREADSHEET_URL
+        ERDKK_FOLDER_ID, REALISASI_FOLDER_ID, OUTPUT_SPREADSHEET_ID, OUTPUT_SPREADSHEET_URL = ambil_konfigurasi_dinamis(gc)
+        # -----------------------------------------------
+        
         erdkk = load_erdkk(drive)
         realisasi, latest_input = load_realisasi(drive)
 
