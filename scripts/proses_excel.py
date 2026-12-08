@@ -25,6 +25,59 @@ SERVICE_ACCOUNT_JSON = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS_JSON")
 
 RECIPIENT_LIST = [e.strip() for e in RECIPIENT_EMAILS.split(",") if e.strip()]
 
+# ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis():
+    import gspread
+    from google.oauth2 import service_account
+    
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    add_log("🔍 Membaca konfigurasi dari Master Config...")
+    
+    try:
+        # Gunakan kredensial yang sama dengan drive untuk gspread
+        SCOPES = [
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive"
+        ]
+        if SERVICE_ACCOUNT_JSON:
+            creds = service_account.Credentials.from_service_account_info(
+                json.loads(SERVICE_ACCOUNT_JSON), scopes=SCOPES
+            )
+        else:
+            creds = service_account.Credentials.from_service_account_file(
+                "service_account.json", scopes=SCOPES
+            )
+        
+        gc = gspread.authorize(creds)
+        master_sh = gc.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        add_log(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil ID (B40, B41)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        folder_id = sheet_tahun.cell(40, 2).value
+        archive_folder_id = sheet_tahun.cell(41, 2).value
+        
+        if not folder_id or not archive_folder_id:
+            raise ValueError(f"❌ ID di cell B40 atau B41 pada sheet '{tahun_aktif}' kosong.")
+            
+        add_log(f"📁 FOLDER_ID: {folder_id}")
+        add_log(f"📁 ARCHIVE_FOLDER_ID: {archive_folder_id}")
+        
+        return folder_id, archive_folder_id
+        
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi dinamis: {e}")
+
 # ----------------------------------------------------
 # LOGGING (TETAP)
 # ----------------------------------------------------
@@ -317,6 +370,10 @@ def process_excel(file_id, file_name):
 # ----------------------------------------------------
 
 def main():
+     # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+    global FOLDER_ID, ARCHIVE_FOLDER_ID
+    FOLDER_ID, ARCHIVE_FOLDER_ID = ambil_konfigurasi_di
+    
     # ===== TAMBAHKAN INI DI SINI =====
     add_log("🔍 MENGECEK KUOTA SERVICE ACCOUNT...")
     free_space = check_service_account_quota()
