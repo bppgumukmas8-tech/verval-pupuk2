@@ -26,6 +26,42 @@ TARGET_SPREADSHEET_ID = "1ThYTH9QLZb5nXY1TCFN62h7zXqUfCdZQw5C4bxRAVjU"
 TARGET_SHEET_NAME = "Sisa versi Wa"
 
 # ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis(gc_client):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    print("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        master_sh = gc_client.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil ID Spreadsheet (B30, B31)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        source_spreadsheet_id = sheet_tahun.cell(30, 2).value
+        target_spreadsheet_id = sheet_tahun.cell(31, 2).value
+        
+        if not source_spreadsheet_id or not target_spreadsheet_id:
+            raise ValueError(f"❌ ID Spreadsheet di cell B30 atau B31 pada sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 SOURCE_SPREADSHEET_ID: {source_spreadsheet_id}")
+        print(f"📊 TARGET_SPREADSHEET_ID: {target_spreadsheet_id}")
+        
+        return source_spreadsheet_id, target_spreadsheet_id
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi: {e}")
+
+# ============================
 # KONFIGURASI EMAIL (SECRETS)
 # ============================
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")
@@ -238,6 +274,11 @@ def process_sisa_kuota_wa():
 
         gc = gspread.authorize(credentials)
         print("✅ Credentials berhasil di-load")
+
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        global SOURCE_SPREADSHEET_ID, TARGET_SPREADSHEET_ID
+        SOURCE_SPREADSHEET_ID, TARGET_SPREADSHEET_ID = ambil_konfigurasi_dinamis(gc)
+        # -----------------------------------------------
         
         # ============================================
         # BAGIAN 2: BACA DATA DARI SHEET SISA
