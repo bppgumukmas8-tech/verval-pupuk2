@@ -370,9 +370,10 @@ def process_excel(file_id, file_name):
 # ----------------------------------------------------
 
 def main():
-     # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+         # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
     global FOLDER_ID, ARCHIVE_FOLDER_ID
-    FOLDER_ID, ARCHIVE_FOLDER_ID = ambil_konfigurasi_di
+    FOLDER_ID, ARCHIVE_FOLDER_ID = ambil_konfigurasi_dinamis()
+    # -----------------------------------------------
     
     # ===== TAMBAHKAN INI DI SINI =====
     add_log("🔍 MENGECEK KUOTA SERVICE ACCOUNT...")
