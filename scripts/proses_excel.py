@@ -26,48 +26,57 @@ SERVICE_ACCOUNT_JSON = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS_JSON")
 RECIPIENT_LIST = [e.strip() for e in RECIPIENT_EMAILS.split(",") if e.strip()]
 
 # ============================
-# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (REVISI TANPA GSPREAD)
 # ============================
 def ambil_konfigurasi_dinamis():
-    import gspread
-    from google.oauth2 import service_account
-    
     MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
-    add_log("🔍 Membaca konfigurasi dari Master Config...")
+    add_log("🔍 Membaca konfigurasi dari Master Config (via Drive API)...")
     
     try:
-        # Gunakan kredensial yang sama dengan drive untuk gspread
-        SCOPES = [
-            "https://www.googleapis.com/auth/spreadsheets",
-            "https://www.googleapis.com/auth/drive"
-        ]
-        if SERVICE_ACCOUNT_JSON:
-            creds = service_account.Credentials.from_service_account_info(
-                json.loads(SERVICE_ACCOUNT_JSON), scopes=SCOPES
-            )
-        else:
-            creds = service_account.Credentials.from_service_account_file(
-                "service_account.json", scopes=SCOPES
-            )
+        # 1. Ekspor Google Sheets ke format Excel (xlsx) dan simpan di memory
+        request = drive.files().export_media(
+            fileId=MASTER_CONFIG_ID,
+            mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        fh = io.BytesIO()
+        downloader = MediaIoBaseDownload(fh, request)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+        fh.seek(0)
         
-        gc = gspread.authorize(creds)
-        master_sh = gc.open_by_key(MASTER_CONFIG_ID)
+        # 2. Baca semua sheet yang ada di file Excel tersebut
+        xls = pd.ExcelFile(fh)
         
-        # 1. Baca tahun di sheet 'pupuk' cell B1
-        sheet_pupuk = master_sh.worksheet("pupuk")
-        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        # 3. Cek apakah sheet 'pupuk' ada
+        if 'pupuk' not in xls.sheet_names:
+            raise ValueError("❌ Sheet 'pupuk' tidak ditemukan di Master Config.")
+            
+        # 4. Baca sheet 'pupuk' untuk melihat tahun di Cell B1 (baris 0, kolom 1)
+        df_pupuk = pd.read_excel(xls, sheet_name='pupuk', header=None)
+        tahun_aktif = str(df_pupuk.iloc[0, 1]).strip()
         
-        if not tahun_aktif:
+        if not tahun_aktif or tahun_aktif.lower() == 'nan':
             raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
             
         add_log(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
         
-        # 2. Buka sheet tahun dan ambil ID (B40, B41)
-        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
-        folder_id = sheet_tahun.cell(40, 2).value
-        archive_folder_id = sheet_tahun.cell(41, 2).value
+        # 5. Cek apakah sheet tahun aktif ada
+        if tahun_aktif not in xls.sheet_names:
+            raise ValueError(f"❌ Sheet '{tahun_aktif}' tidak ditemukan di Master Config.")
+            
+        # 6. Baca sheet tahun aktif untuk mengambil nilai B40 dan B41
+        df_tahun = pd.read_excel(xls, sheet_name=tahun_aktif, header=None)
         
-        if not folder_id or not archive_folder_id:
+        # B40 = baris index 39, kolom index 1
+        # B41 = baris index 40, kolom index 1
+        try:
+            folder_id = str(df_tahun.iloc[39, 1]).strip()
+            archive_folder_id = str(df_tahun.iloc[40, 1]).strip()
+        except IndexError:
+            raise ValueError(f"❌ Baris B40 atau B41 tidak ditemukan di sheet '{tahun_aktif}'.")
+        
+        if not folder_id or folder_id.lower() == 'nan' or not archive_folder_id or archive_folder_id.lower() == 'nan':
             raise ValueError(f"❌ ID di cell B40 atau B41 pada sheet '{tahun_aktif}' kosong.")
             
         add_log(f"📁 FOLDER_ID: {folder_id}")
