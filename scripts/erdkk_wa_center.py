@@ -39,6 +39,68 @@ FOLDER_ID = "13N5dLdHzAKff6g8RDRiHa7LFyZbdJUCJ"
 SPREADSHEET_ID = "1nrZ1YLMijIrmHA3hJUw5AsdElkTH1oIxt3ux2mbdTn8"
 
 # ==============================================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ==============================================
+def ambil_konfigurasi_dinamis(drive_service):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    print("🔍 Membaca konfigurasi dari Master Config (via Drive API)...")
+    
+    try:
+        # 1. Ekspor Google Sheets ke format Excel (xlsx) dan simpan di memory
+        request = drive_service.files().export_media(
+            fileId=MASTER_CONFIG_ID,
+            mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        fh = io.BytesIO()
+        downloader = MediaIoBaseDownload(fh, request)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+        fh.seek(0)
+        
+        # 2. Baca semua sheet yang ada di file Excel tersebut
+        xls = pd.ExcelFile(fh)
+        
+        # 3. Cek apakah sheet 'pupuk' ada
+        if 'pupuk' not in xls.sheet_names:
+            raise ValueError("❌ Sheet 'pupuk' tidak ditemukan di Master Config.")
+            
+        # 4. Baca sheet 'pupuk' untuk melihat tahun di Cell B1 (baris 0, kolom 1)
+        df_pupuk = pd.read_excel(xls, sheet_name='pupuk', header=None)
+        tahun_aktif = str(df_pupuk.iloc[0, 1]).strip()
+        
+        if not tahun_aktif or tahun_aktif.lower() == 'nan':
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 5. Cek apakah sheet tahun aktif ada
+        if tahun_aktif not in xls.sheet_names:
+            raise ValueError(f"❌ Sheet '{tahun_aktif}' tidak ditemukan di Master Config.")
+            
+        # 6. Baca sheet tahun aktif untuk mengambil nilai B48 dan B49
+        df_tahun = pd.read_excel(xls, sheet_name=tahun_aktif, header=None)
+        
+        # B48 = baris index 47, kolom index 1
+        # B49 = baris index 48, kolom index 1
+        try:
+            folder_id = str(df_tahun.iloc[47, 1]).strip()
+            spreadsheet_id = str(df_tahun.iloc[48, 1]).strip()
+        except IndexError:
+            raise ValueError(f"❌ Baris B48 atau B49 tidak ditemukan di sheet '{tahun_aktif}'.")
+        
+        if not folder_id or folder_id.lower() == 'nan' or not spreadsheet_id or spreadsheet_id.lower() == 'nan':
+            raise ValueError(f"❌ ID di cell B48 atau B49 pada sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 FOLDER_ID: {folder_id}")
+        print(f"📊 SPREADSHEET_ID: {spreadsheet_id}")
+        
+        return folder_id, spreadsheet_id
+        
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi dinamis: {e}")
+
+# ==============================================
 # FUNGSI EMAIL
 # ==============================================
 
@@ -1198,6 +1260,11 @@ def main():
         
         drive_service = build('drive', 'v3', credentials=credentials)
         sheets_service = build('sheets', 'v4', credentials=credentials)
+
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        global FOLDER_ID, SPREADSHEET_ID
+        FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis(drive_service)
+        # -----------------------------------------------
         
         # 3. Ambil file dari Google Drive
         print("\n📂 GETTING FILES FROM GOOGLE DRIVE...")
