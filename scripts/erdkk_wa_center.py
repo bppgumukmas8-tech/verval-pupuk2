@@ -395,7 +395,7 @@ def clean_and_convert_numeric(value):
         return 0.0
 
 def extract_luas_column(df, keywords, mt_number=None):
-    """Cari kolom luas berdasarkan keywords dan musim tanam"""
+    """Cari kolom luas berdasarkan keywords dan musim tanam (Support MT & Periode Tanam)"""
     for col in df.columns:
         col_lower = str(col).lower()
         has_keyword = any(k in col_lower for k in keywords)
@@ -405,11 +405,17 @@ def extract_luas_column(df, keywords, mt_number=None):
         if mt_number is None:
             return col
         
-        mt_patterns = [
-            f'mt{mt_number}',
-            f'mt {mt_number}',
-            f'musim {mt_number}'
-        ]
+        # Mapping angka ke Romawi
+        roman_map = {1: ['i', '1'], 2: ['ii', '2'], 3: ['iii', '3']}
+        suffixes = roman_map.get(mt_number, [])
+        
+        mt_patterns = []
+        for s in suffixes:
+            mt_patterns.extend([
+                f'mt{s}', f'mt {s}', f'musim {s}', 
+                f'periode tanam {s}', f'periode {s}'
+            ])
+            
         if any(pattern in col_lower for pattern in mt_patterns):
             return col
     
@@ -516,16 +522,16 @@ def read_and_process_excel(file_id, drive_service, filename):
         if not desa_col:
             print(f"   ⚠️ Kolom Nama Desa (AI) tidak ditemukan")
         
-        # 7. Komoditas - Cari otomatis
+        # 7. Komoditas - Cari otomatis (Support MT & Periode Tanam)
         komoditas_cols = {}
         for col in df.columns:
             col_lower = str(col).lower()
             if any(k in col_lower for k in ['komoditas', 'komoditi', 'jenis']):
-                if 'mt1' in col_lower or 'musim 1' in col_lower or 'mt 1' in col_lower:
+                if any(k in col_lower for k in ['mt1', 'mt 1', 'musim 1', 'periode tanam i', 'periode 1']):
                     komoditas_cols['mt1'] = col
-                elif 'mt2' in col_lower or 'musim 2' in col_lower or 'mt 2' in col_lower:
+                elif any(k in col_lower for k in ['mt2', 'mt 2', 'musim 2', 'periode tanam ii', 'periode 2']):
                     komoditas_cols['mt2'] = col
-                elif 'mt3' in col_lower or 'musim 3' in col_lower or 'mt 3' in col_lower:
+                elif any(k in col_lower for k in ['mt3', 'mt 3', 'musim 3', 'periode tanam iii', 'periode 3']):
                     komoditas_cols['mt3'] = col
                 elif 'komoditas' in col_lower:
                     komoditas_cols['general'] = col
@@ -545,37 +551,29 @@ def read_and_process_excel(file_id, drive_service, filename):
         if not luas_cols:
             print(f"   ⚠️ Kolom Luas tidak ditemukan")
         
-        # 9. Kolom Pupuk
+        # 9. Kolom Pupuk (Support MT & Periode Tanam)
         pupuk_columns = {}
         for col in df.columns:
             col_lower = str(col).lower()
-            # MT1
-            if 'urea' in col_lower and ('mt1' in col_lower or 'musim 1' in col_lower or 'mt 1' in col_lower):
-                pupuk_columns['urea_mt1'] = col
-            elif 'npk formula' in col_lower and ('mt1' in col_lower or 'musim 1' in col_lower):
-                pupuk_columns['npk_formula_mt1'] = col
-            elif 'npk' in col_lower and ('mt1' in col_lower or 'musim 1' in col_lower or 'mt 1' in col_lower) and 'formula' not in col_lower:
-                pupuk_columns['npk_mt1'] = col
-            elif 'organik' in col_lower and ('mt1' in col_lower or 'musim 1' in col_lower):
-                pupuk_columns['organik_mt1'] = col
-            # MT2
-            elif 'urea' in col_lower and ('mt2' in col_lower or 'musim 2' in col_lower or 'mt 2' in col_lower):
-                pupuk_columns['urea_mt2'] = col
-            elif 'npk formula' in col_lower and ('mt2' in col_lower or 'musim 2' in col_lower):
-                pupuk_columns['npk_formula_mt2'] = col
-            elif 'npk' in col_lower and ('mt2' in col_lower or 'musim 2' in col_lower or 'mt 2' in col_lower) and 'formula' not in col_lower:
-                pupuk_columns['npk_mt2'] = col
-            elif 'organik' in col_lower and ('mt2' in col_lower or 'musim 2' in col_lower):
-                pupuk_columns['organik_mt2'] = col
-            # MT3
-            elif 'urea' in col_lower and ('mt3' in col_lower or 'musim 3' in col_lower or 'mt 3' in col_lower):
-                pupuk_columns['urea_mt3'] = col
-            elif 'npk formula' in col_lower and ('mt3' in col_lower or 'musim 3' in col_lower):
-                pupuk_columns['npk_formula_mt3'] = col
-            elif 'npk' in col_lower and ('mt3' in col_lower or 'musim 3' in col_lower or 'mt 3' in col_lower) and 'formula' not in col_lower:
-                pupuk_columns['npk_mt3'] = col
-            elif 'organik' in col_lower and ('mt3' in col_lower or 'musim 3' in col_lower):
-                pupuk_columns['organik_mt3'] = col
+            # MT1 / Periode 1
+            is_mt1 = any(k in col_lower for k in ['mt1', 'mt 1', 'musim 1', 'periode tanam i', 'periode 1'])
+            is_mt2 = any(k in col_lower for k in ['mt2', 'mt 2', 'musim 2', 'periode tanam ii', 'periode 2'])
+            is_mt3 = any(k in col_lower for k in ['mt3', 'mt 3', 'musim 3', 'periode tanam iii', 'periode 3'])
+            
+            if 'urea' in col_lower and is_mt1: pupuk_columns['urea_mt1'] = col
+            elif 'npk formula' in col_lower and is_mt1: pupuk_columns['npk_formula_mt1'] = col
+            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt1: pupuk_columns['npk_mt1'] = col
+            elif 'organik' in col_lower and is_mt1: pupuk_columns['organik_mt1'] = col
+            
+            elif 'urea' in col_lower and is_mt2: pupuk_columns['urea_mt2'] = col
+            elif 'npk formula' in col_lower and is_mt2: pupuk_columns['npk_formula_mt2'] = col
+            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt2: pupuk_columns['npk_mt2'] = col
+            elif 'organik' in col_lower and is_mt2: pupuk_columns['organik_mt2'] = col
+            
+            elif 'urea' in col_lower and is_mt3: pupuk_columns['urea_mt3'] = col
+            elif 'npk formula' in col_lower and is_mt3: pupuk_columns['npk_formula_mt3'] = col
+            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt3: pupuk_columns['npk_mt3'] = col
+            elif 'organik' in col_lower and is_mt3: pupuk_columns['organik_mt3'] = col
 
         print(f"   🌾 Kolom Pupuk yang ditemukan: {len(pupuk_columns)}")
         
