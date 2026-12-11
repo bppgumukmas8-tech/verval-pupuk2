@@ -522,9 +522,9 @@ def read_and_process_excel(file_id, drive_service, filename):
         if not desa_col:
             print(f"   ⚠️ Kolom Nama Desa (AI) tidak ditemukan")
         
-        # 7. Komoditas - Cari otomatis (Support MT & Periode Tanam)
+                # 7. Komoditas - Cari otomatis (Support MT & Periode Tanam - VERSI FIX)
         komoditas_cols = {}
-        # --- TAMBAHAN BARU: Deteksi Diksi (MT atau Periode Tanam) ---
+        
         global WAKTU_LABEL
         WAKTU_LABEL = "MT" # Default
         for col in df.columns:
@@ -533,18 +533,27 @@ def read_and_process_excel(file_id, drive_service, filename):
                 WAKTU_LABEL = "Periode Tanam"
                 break
         print(f"   🏷️ Diksi waktu terdeteksi: {WAKTU_LABEL}")
-        # -----------------------------------------------------------
+
         for col in df.columns:
             col_lower = str(col).lower()
             if any(k in col_lower for k in ['komoditas', 'komoditi', 'jenis']):
-                if any(k in col_lower for k in ['mt1', 'mt 1', 'musim 1', 'periode tanam i', 'periode 1']):
+                # Gunakan Regex untuk deteksi yang lebih ketat (seperti pada pupuk)
+                is_mt1 = bool(re.search(r'\b(mt1|mt 1|musim 1|periode tanam i|periode 1)\b', col_lower))
+                is_mt2 = bool(re.search(r'\b(mt2|mt 2|musim 2|periode tanam ii|periode 2)\b', col_lower))
+                is_mt3 = bool(re.search(r'\b(mt3|mt 3|musim 3|periode tanam iii|periode 3)\b', col_lower))
+                
+                if is_mt1:
                     komoditas_cols['mt1'] = col
-                elif any(k in col_lower for k in ['mt2', 'mt 2', 'musim 2', 'periode tanam ii', 'periode 2']):
+                    print(f"DEBUG: Komoditas MT1 diambil dari -> '{col}'")
+                elif is_mt2:
                     komoditas_cols['mt2'] = col
-                elif any(k in col_lower for k in ['mt3', 'mt 3', 'musim 3', 'periode tanam iii', 'periode 3']):
+                    print(f"DEBUG: Komoditas MT2 diambil dari -> '{col}'")
+                elif is_mt3:
                     komoditas_cols['mt3'] = col
-                elif 'komoditas' in col_lower:
+                    print(f"DEBUG: Komoditas MT3 diambil dari -> '{col}'")
+                elif 'komoditas' in col_lower and not (is_mt1 or is_mt2 or is_mt3):
                     komoditas_cols['general'] = col
+                    print(f"DEBUG: Komoditas General diambil dari -> '{col}'")
         
         print(f"   ✅ Kolom Komoditas ditemukan: {len(komoditas_cols)}")
         
