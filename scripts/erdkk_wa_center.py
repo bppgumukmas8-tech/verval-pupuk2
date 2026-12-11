@@ -561,7 +561,7 @@ def read_and_process_excel(file_id, drive_service, filename):
         if not luas_cols:
             print(f"   ⚠️ Kolom Luas tidak ditemukan")
         
-        # 9. Kolom Pupuk (Support MT & Periode Tanam)
+                # 9. Kolom Pupuk (Support MT & Periode Tanam)
         pupuk_columns = {}
         for col in df.columns:
             col_lower = str(col).lower()
@@ -570,20 +570,44 @@ def read_and_process_excel(file_id, drive_service, filename):
             is_mt2 = any(k in col_lower for k in ['mt2', 'mt 2', 'musim 2', 'periode tanam ii', 'periode 2'])
             is_mt3 = any(k in col_lower for k in ['mt3', 'mt 3', 'musim 3', 'periode tanam iii', 'periode 3'])
             
-            if 'urea' in col_lower and is_mt1: pupuk_columns['urea_mt1'] = col
-            elif 'npk formula' in col_lower and is_mt1: pupuk_columns['npk_formula_mt1'] = col
-            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt1: pupuk_columns['npk_mt1'] = col
-            elif 'organik' in col_lower and is_mt1: pupuk_columns['organik_mt1'] = col
+            if 'urea' in col_lower and is_mt1: 
+                pupuk_columns['urea_mt1'] = col
+                print(f"DEBUG: Urea MT1 diambil dari -> '{col}'")
+            elif 'npk formula' in col_lower and is_mt1: 
+                pupuk_columns['npk_formula_mt1'] = col
+                print(f"DEBUG: NPK Formula MT1 diambil dari -> '{col}'")
+            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt1: 
+                pupuk_columns['npk_mt1'] = col
+                print(f"DEBUG: NPK MT1 diambil dari -> '{col}'")
+            elif 'organik' in col_lower and is_mt1: 
+                pupuk_columns['organik_mt1'] = col
+                print(f"DEBUG: Organik MT1 diambil dari -> '{col}'")
             
-            elif 'urea' in col_lower and is_mt2: pupuk_columns['urea_mt2'] = col
-            elif 'npk formula' in col_lower and is_mt2: pupuk_columns['npk_formula_mt2'] = col
-            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt2: pupuk_columns['npk_mt2'] = col
-            elif 'organik' in col_lower and is_mt2: pupuk_columns['organik_mt2'] = col
+            elif 'urea' in col_lower and is_mt2: 
+                pupuk_columns['urea_mt2'] = col
+                print(f"DEBUG: Urea MT2 diambil dari -> '{col}'")
+            elif 'npk formula' in col_lower and is_mt2: 
+                pupuk_columns['npk_formula_mt2'] = col
+                print(f"DEBUG: NPK Formula MT2 diambil dari -> '{col}'")
+            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt2: 
+                pupuk_columns['npk_mt2'] = col
+                print(f"DEBUG: NPK MT2 diambil dari -> '{col}'")
+            elif 'organik' in col_lower and is_mt2: 
+                pupuk_columns['organik_mt2'] = col
+                print(f"DEBUG: Organik MT2 diambil dari -> '{col}'")
             
-            elif 'urea' in col_lower and is_mt3: pupuk_columns['urea_mt3'] = col
-            elif 'npk formula' in col_lower and is_mt3: pupuk_columns['npk_formula_mt3'] = col
-            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt3: pupuk_columns['npk_mt3'] = col
-            elif 'organik' in col_lower and is_mt3: pupuk_columns['organik_mt3'] = col
+            elif 'urea' in col_lower and is_mt3: 
+                pupuk_columns['urea_mt3'] = col
+                print(f"DEBUG: Urea MT3 diambil dari -> '{col}'")
+            elif 'npk formula' in col_lower and is_mt3: 
+                pupuk_columns['npk_formula_mt3'] = col
+                print(f"DEBUG: NPK Formula MT3 diambil dari -> '{col}'")
+            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt3: 
+                pupuk_columns['npk_mt3'] = col
+                print(f"DEBUG: NPK MT3 diambil dari -> '{col}'")
+            elif 'organik' in col_lower and is_mt3: 
+                pupuk_columns['organik_mt3'] = col
+                print(f"DEBUG: Organik MT3 diambil dari -> '{col}'")
 
         print(f"   🌾 Kolom Pupuk yang ditemukan: {len(pupuk_columns)}")
         
