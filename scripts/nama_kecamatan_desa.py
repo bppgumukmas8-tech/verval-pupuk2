@@ -579,48 +579,66 @@ def process_erdkk_files():
             print(f"  📍 Kolom Kecamatan ditemukan: {kecamatan_col_found} ({kecamatan_col_name})")
             print(f"  🏘️  Kolom Desa ditemukan: {desa_col_found} ({desa_col_name})")
             
-            # =============== PROSES KOLOM KECAMATAN ===============
-            # Jika tidak ada kolom Kecamatan, coba cari Gapoktan untuk diganti
+            # =============== PROSES KOLOM KECAMATAN & ID POKTAN (BARU) ===============
+            # 1. Deteksi apakah ada kolom ID Poktan (untuk tahun 2027 ke atas)
+            id_poktan_col_found = False
+            id_poktan_col_name = None
+            for col in erdkk_df.columns:
+                if 'id poktan' in col.lower() or 'id_poktan' in col.lower():
+                    id_poktan_col_found = True
+                    id_poktan_col_name = col
+                    break
+            
+            # 2. Logika penempatan Kecamatan di Kolom E (index 4)
             if not kecamatan_col_found:
-                gapoktan_col_idx = -1
-                gapoktan_col_name = None
-                for idx, col in enumerate(erdkk_df.columns):
-                    if 'gapoktan' in col.lower():
-                        gapoktan_col_idx = idx
-                        gapoktan_col_name = col
-                        break
-                
-                if gapoktan_col_idx >= 0:
-                    # Ganti nama kolom Gapoktan menjadi Kecamatan
-                    erdkk_df = erdkk_df.rename(columns={gapoktan_col_name: 'Kecamatan'})
+                if id_poktan_col_found:
+                    # Kasus 2027: ID Poktan ada, kita tukar posisinya dengan Kecamatan
+                    print(f"✅ Terdeteksi file tahun baru dengan kolom '{id_poktan_col_name}'.")
+                    print(f"🔄 Memindahkan '{id_poktan_col_name}' ke kolom terakhir dan menaruh 'Kecamatan' di Kolom E...")
+                    
+                    # Simpan data ID Poktan
+                    id_poktan_data = erdkk_df[id_poktan_col_name].copy()
+                    
+                    # Hapus kolom ID Poktan dari posisi aslinya
+                    erdkk_df.drop(columns=[id_poktan_col_name], inplace=True)
+                    
+                    # Sisipkan kolom Kecamatan di Kolom E (index 4)
+                    erdkk_df.insert(4, 'Kecamatan', np.nan)
                     kecamatan_col_name = 'Kecamatan'
-                    print(f"✅ Kolom '{gapoktan_col_name}' diganti menjadi 'Kecamatan'")
+                    
                 else:
-                    # Jika tidak ada kolom Gapoktan, tambahkan kolom Kecamatan
-                    # Cari posisi yang tepat: setelah 'Nama Kios Pengecer'
-                    nama_kios_idx = -1
+                    # Kasus 2026: Cari Gapoktan (seperti biasa)
+                    gapoktan_col_idx = -1
+                    gapoktan_col_name = None
                     for idx, col in enumerate(erdkk_df.columns):
-                        if 'nama kios' in col.lower() or 'kios' in col.lower():
-                            nama_kios_idx = idx
+                        if 'gapoktan' in col.lower():
+                            gapoktan_col_idx = idx
+                            gapoktan_col_name = col
                             break
                     
-                    if nama_kios_idx >= 0:
-                        erdkk_df.insert(nama_kios_idx + 1, 'Kecamatan', np.nan)
+                    if gapoktan_col_idx >= 0:
+                        # Ganti nama kolom Gapoktan menjadi Kecamatan
+                        erdkk_df = erdkk_df.rename(columns={gapoktan_col_name: 'Kecamatan'})
                         kecamatan_col_name = 'Kecamatan'
-                        print(f"✅ Kolom 'Kecamatan' ditambahkan setelah kolom {erdkk_df.columns[nama_kios_idx]}")
+                        print(f"✅ Kolom '{gapoktan_col_name}' diganti menjadi 'Kecamatan'")
                     else:
-                        # Default: tambahkan di posisi 4 (setelah beberapa kolom awal)
+                        # Jika tidak ada Gapoktan, paksa tambahkan di Kolom E
                         insert_pos = min(4, len(erdkk_df.columns))
                         erdkk_df.insert(insert_pos, 'Kecamatan', np.nan)
                         kecamatan_col_name = 'Kecamatan'
-                        print(f"✅ Kolom 'Kecamatan' ditambahkan di posisi {insert_pos}")
+                        print(f"✅ Kolom 'Kecamatan' ditambahkan di posisi Kolom E")
             
-            # =============== PROSES KOLOM DESA ===============
-            # Jika tidak ada kolom Desa, tambahkan di akhir
+            # =============== PROSES KOLOM DESA & PINDAHKAN ID POKTAN (BARU) ===============
+            # 1. Tambahkan kolom Nama Desa
             if not desa_col_found:
                 erdkk_df['Nama Desa'] = np.nan
                 desa_col_name = 'Nama Desa'
                 print(f"✅ Kolom 'Nama Desa' ditambahkan di akhir file")
+            
+            # 2. Kembalikan ID Poktan (jika ada) ke kolom paling akhir setelah Desa
+            if id_poktan_col_found:
+                erdkk_df[id_poktan_col_name] = id_poktan_data
+                print(f"✅ Kolom '{id_poktan_col_name}' dikembalikan di posisi paling akhir (setelah Nama Desa)")
             
             # =============== ISI DATA KECAMATAN DAN DESA ===============
             kecamatan_data = []
