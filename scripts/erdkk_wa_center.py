@@ -561,53 +561,64 @@ def read_and_process_excel(file_id, drive_service, filename):
         if not luas_cols:
             print(f"   ⚠️ Kolom Luas tidak ditemukan")
         
-                # 9. Kolom Pupuk (Support MT & Periode Tanam)
+                # 9. Kolom Pupuk (Support MT & Periode Tanam - VERSI FIX)
         pupuk_columns = {}
         for col in df.columns:
             col_lower = str(col).lower()
-            # MT1 / Periode 1
-            is_mt1 = any(k in col_lower for k in ['mt1', 'mt 1', 'musim 1', 'periode tanam i', 'periode 1'])
-            is_mt2 = any(k in col_lower for k in ['mt2', 'mt 2', 'musim 2', 'periode tanam ii', 'periode 2'])
-            is_mt3 = any(k in col_lower for k in ['mt3', 'mt 3', 'musim 3', 'periode tanam iii', 'periode 3'])
             
-            if 'urea' in col_lower and is_mt1: 
-                pupuk_columns['urea_mt1'] = col
-                print(f"DEBUG: Urea MT1 diambil dari -> '{col}'")
-            elif 'npk formula' in col_lower and is_mt1: 
-                pupuk_columns['npk_formula_mt1'] = col
-                print(f"DEBUG: NPK Formula MT1 diambil dari -> '{col}'")
-            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt1: 
-                pupuk_columns['npk_mt1'] = col
-                print(f"DEBUG: NPK MT1 diambil dari -> '{col}'")
-            elif 'organik' in col_lower and is_mt1: 
-                pupuk_columns['organik_mt1'] = col
-                print(f"DEBUG: Organik MT1 diambil dari -> '{col}'")
+            # Gunakan Regex untuk deteksi yang lebih ketat (kata utuh)
+            # \b artinya batas kata, agar 'i' tidak menangkap 'ii' atau 'iii'
+            is_mt1 = bool(re.search(r'\b(mt1|mt 1|musim 1|periode tanam i|periode 1)\b', col_lower))
+            is_mt2 = bool(re.search(r'\b(mt2|mt 2|musim 2|periode tanam ii|periode 2)\b', col_lower))
+            is_mt3 = bool(re.search(r'\b(mt3|mt 3|musim 3|periode tanam iii|periode 3)\b', col_lower))
             
-            elif 'urea' in col_lower and is_mt2: 
-                pupuk_columns['urea_mt2'] = col
-                print(f"DEBUG: Urea MT2 diambil dari -> '{col}'")
-            elif 'npk formula' in col_lower and is_mt2: 
-                pupuk_columns['npk_formula_mt2'] = col
-                print(f"DEBUG: NPK Formula MT2 diambil dari -> '{col}'")
-            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt2: 
-                pupuk_columns['npk_mt2'] = col
-                print(f"DEBUG: NPK MT2 diambil dari -> '{col}'")
-            elif 'organik' in col_lower and is_mt2: 
-                pupuk_columns['organik_mt2'] = col
-                print(f"DEBUG: Organik MT2 diambil dari -> '{col}'")
-            
-            elif 'urea' in col_lower and is_mt3: 
-                pupuk_columns['urea_mt3'] = col
-                print(f"DEBUG: Urea MT3 diambil dari -> '{col}'")
-            elif 'npk formula' in col_lower and is_mt3: 
-                pupuk_columns['npk_formula_mt3'] = col
-                print(f"DEBUG: NPK Formula MT3 diambil dari -> '{col}'")
-            elif 'npk' in col_lower and 'formula' not in col_lower and is_mt3: 
-                pupuk_columns['npk_mt3'] = col
-                print(f"DEBUG: NPK MT3 diambil dari -> '{col}'")
-            elif 'organik' in col_lower and is_mt3: 
-                pupuk_columns['organik_mt3'] = col
-                print(f"DEBUG: Organik MT3 diambil dari -> '{col}'")
+            # Cek URAA
+            if 'urea' in col_lower:
+                if is_mt1: 
+                    pupuk_columns['urea_mt1'] = col
+                    print(f"DEBUG: Urea MT1 diambil dari -> '{col}'")
+                elif is_mt2: 
+                    pupuk_columns['urea_mt2'] = col
+                    print(f"DEBUG: Urea MT2 diambil dari -> '{col}'")
+                elif is_mt3: 
+                    pupuk_columns['urea_mt3'] = col
+                    print(f"DEBUG: Urea MT3 diambil dari -> '{col}'")
+                    
+            # Cek NPK FORMULA
+            elif 'npk formula' in col_lower:
+                if is_mt1: 
+                    pupuk_columns['npk_formula_mt1'] = col
+                    print(f"DEBUG: NPK Formula MT1 diambil dari -> '{col}'")
+                elif is_mt2: 
+                    pupuk_columns['npk_formula_mt2'] = col
+                    print(f"DEBUG: NPK Formula MT2 diambil dari -> '{col}'")
+                elif is_mt3: 
+                    pupuk_columns['npk_formula_mt3'] = col
+                    print(f"DEBUG: NPK Formula MT3 diambil dari -> '{col}'")
+                    
+            # Cek NPK (BUKAN FORMULA)
+            elif 'npk' in col_lower and 'formula' not in col_lower:
+                if is_mt1: 
+                    pupuk_columns['npk_mt1'] = col
+                    print(f"DEBUG: NPK MT1 diambil dari -> '{col}'")
+                elif is_mt2: 
+                    pupuk_columns['npk_mt2'] = col
+                    print(f"DEBUG: NPK MT2 diambil dari -> '{col}'")
+                elif is_mt3: 
+                    pupuk_columns['npk_mt3'] = col
+                    print(f"DEBUG: NPK MT3 diambil dari -> '{col}'")
+                    
+            # Cek ORGANIK
+            elif 'organik' in col_lower:
+                if is_mt1: 
+                    pupuk_columns['organik_mt1'] = col
+                    print(f"DEBUG: Organik MT1 diambil dari -> '{col}'")
+                elif is_mt2: 
+                    pupuk_columns['organik_mt2'] = col
+                    print(f"DEBUG: Organik MT2 diambil dari -> '{col}'")
+                elif is_mt3: 
+                    pupuk_columns['organik_mt3'] = col
+                    print(f"DEBUG: Organik MT3 diambil dari -> '{col}'")
 
         print(f"   🌾 Kolom Pupuk yang ditemukan: {len(pupuk_columns)}")
         
