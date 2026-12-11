@@ -643,20 +643,19 @@ def read_and_process_excel(file_id, drive_service, filename):
         else:
             clean_df['desa'] = 'Desa tidak diketahui'
         
-        # Komoditas
-        komoditas_list = []
+                # Komoditas
+        clean_df['komoditas_raw'] = ''
         for mt in ['mt1', 'mt2', 'mt3', 'general']:
             if mt in komoditas_cols and komoditas_cols[mt] in df.columns:
-                kom_values = df.loc[idxs, komoditas_cols[mt]].astype(str).str.strip()
-                komoditas_list.append(kom_values)
-        
-        if komoditas_list:
-            all_komoditas = pd.Series([''] * len(idxs), index=idxs)
-            for kom_series in komoditas_list:
-                all_komoditas = all_komoditas + kom_series + ','
-            clean_df['komoditas_raw'] = all_komoditas.str.rstrip(',').replace(['', ',', 'nan', 'NaN'], '')
-        else:
-            clean_df['komoditas_raw'] = ''
+                # Ambil nilai, bersihkan 'nan', dan langsung gabungkan
+                vals = df.loc[idxs, komoditas_cols[mt]].astype(str).str.strip()
+                vals = vals.replace(['nan', 'NaN', 'None', ''], '')
+                
+                # Gabungkan dengan koma jika sebelumnya sudah ada isinya
+                clean_df['komoditas_raw'] = clean_df.apply(
+                    lambda row: f"{row['komoditas_raw']}, {vals[row.name]}".strip(', ') if vals[row.name] else row['komoditas_raw'], 
+                    axis=1
+                )
         
         # Luas Tanam
         luas_total = pd.Series([0.0] * len(idxs), index=idxs)
@@ -668,12 +667,14 @@ def read_and_process_excel(file_id, drive_service, filename):
         
         clean_df['luas_tanam'] = luas_total
         
-        # Pupuk fields
+                # Pupuk fields
         pupuk_keys = ['urea_mt1', 'npk_mt1', 'npk_formula_mt1', 'organik_mt1',
                      'urea_mt2', 'npk_mt2', 'npk_formula_mt2', 'organik_mt2',
                      'urea_mt3', 'npk_mt3', 'npk_formula_mt3', 'organik_mt3']
+        
         for key in pupuk_keys:
             if key in pupuk_columns and pupuk_columns[key] in df.columns:
+                # Ambil data berdasarkan nama kolom yang tepat, konversi ke numerik
                 clean_df[key] = df.loc[idxs, pupuk_columns[key]].apply(clean_and_convert_numeric)
             else:
                 clean_df[key] = 0.0
