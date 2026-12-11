@@ -572,7 +572,7 @@ def read_and_process_excel(file_id, drive_service, filename):
             is_mt2 = bool(re.search(r'\b(mt2|mt 2|musim 2|periode tanam ii|periode 2)\b', col_lower))
             is_mt3 = bool(re.search(r'\b(mt3|mt 3|musim 3|periode tanam iii|periode 3)\b', col_lower))
             
-            # Cek URAA
+            # Cek UREA
             if 'urea' in col_lower:
                 if is_mt1: 
                     pupuk_columns['urea_mt1'] = col
@@ -678,19 +678,32 @@ def read_and_process_excel(file_id, drive_service, filename):
         else:
             clean_df['desa'] = 'Desa tidak diketahui'
         
-                # Komoditas
+                # Komoditas (VERSI FINAL - Menggabungkan semua periode dengan benar)
         clean_df['komoditas_raw'] = ''
-        for mt in ['mt1', 'mt2', 'mt3', 'general']:
-            if mt in komoditas_cols and komoditas_cols[mt] in df.columns:
-                # Ambil nilai, bersihkan 'nan', dan langsung gabungkan
-                vals = df.loc[idxs, komoditas_cols[mt]].astype(str).str.strip()
+        
+        # Looping untuk setiap periode yang ditemukan (mt1, mt2, mt3, general)
+        for mt_key in ['mt1', 'mt2', 'mt3', 'general']:
+            if mt_key in komoditas_cols and komoditas_cols[mt_key] in df.columns:
+                # Ambil nama kolom yang sesuai
+                col_name = komoditas_cols[mt_key]
+                
+                # Ambil data baris yang relevan, bersihkan spasi
+                vals = df.loc[idxs, col_name].astype(str).str.strip()
+                # Ganti string kosong/nan dengan string kosong asli ''
                 vals = vals.replace(['nan', 'NaN', 'None', ''], '')
                 
-                # Gabungkan dengan koma jika sebelumnya sudah ada isinya
-                clean_df['komoditas_raw'] = clean_df.apply(
-                    lambda row: f"{row['komoditas_raw']}, {vals[row.name]}".strip(', ') if vals[row.name] else row['komoditas_raw'], 
-                    axis=1
-                )
+                # Looping setiap baris untuk digabungkan
+                for idx in idxs:
+                    val = vals.loc[idx]
+                    # Jika nilainya tidak kosong
+                    if val and str(val).strip():
+                        current_kom = clean_df.at[idx, 'komoditas_raw']
+                        # Cek duplikasi agar tidak muncul "PADI, PADI"
+                        if str(val).lower() not in str(current_kom).lower():
+                            if current_kom:
+                                clean_df.at[idx, 'komoditas_raw'] = f"{current_kom}, {val}"
+                            else:
+                                clean_df.at[idx, 'komoditas_raw'] = val
         
         # Luas Tanam
         luas_total = pd.Series([0.0] * len(idxs), index=idxs)
