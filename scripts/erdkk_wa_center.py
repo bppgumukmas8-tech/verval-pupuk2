@@ -524,6 +524,16 @@ def read_and_process_excel(file_id, drive_service, filename):
         
         # 7. Komoditas - Cari otomatis (Support MT & Periode Tanam)
         komoditas_cols = {}
+        # --- TAMBAHAN BARU: Deteksi Diksi (MT atau Periode Tanam) ---
+        global WAKTU_LABEL
+        WAKTU_LABEL = "MT" # Default
+        for col in df.columns:
+            col_lower = str(col).lower()
+            if 'periode tanam' in col_lower:
+                WAKTU_LABEL = "Periode Tanam"
+                break
+        print(f"   🏷️ Diksi waktu terdeteksi: {WAKTU_LABEL}")
+        # -----------------------------------------------------------
         for col in df.columns:
             col_lower = str(col).lower()
             if any(k in col_lower for k in ['komoditas', 'komoditi', 'jenis']):
@@ -681,6 +691,8 @@ def read_and_process_excel(file_id, drive_service, filename):
             print(f"     - Kecamatan: {row['kecamatan']}")
             print(f"     - Kios: {row['kios']}")
 
+        clean_df['waktu_label'] = WAKTU_LABEL
+        
         return clean_df
 
     except Exception as e:
@@ -704,8 +716,11 @@ def choose_nama_from_group(group):
     return ''
 
 def format_poktan_details_row(row):
-    """Format detail satu baris poktan menjadi teks"""
+    """Format detail satu baris poktan menjadi teks (Support MT & Periode Tanam)"""
     parts = []
+    
+    # Ambil label waktu dari data, default ke MT jika tidak ada
+    label = str(row.get('waktu_label', 'MT')).strip()
     
     poktan = str(row.get('poktan', 'Tidak disebutkan')).strip()
     desa = str(row.get('desa', '')).strip()
@@ -735,16 +750,17 @@ def format_poktan_details_row(row):
     npk_formula_mt3 = float(row.get('npk_formula_mt3', 0))
     organik_mt3 = float(row.get('organik_mt3', 0))
     
+    # Gunakan variabel 'label' yang sudah dideteksi (MT atau Periode Tanam)
     if urea_mt1 > 0 or npk_mt1 > 0 or npk_formula_mt1 > 0 or organik_mt1 > 0:
-        mt1 = f"*. Urea MT1 {urea_mt1:.0f} kg, NPK MT1 {npk_mt1:.0f} kg, NPK Formula MT1 {npk_formula_mt1:.0f} kg, Organik MT1 {organik_mt1:.0f} kg,"
+        mt1 = f"*. Urea {label} I {urea_mt1:.0f} kg, NPK {label} I {npk_mt1:.0f} kg, NPK Formula {label} I {npk_formula_mt1:.0f} kg, Organik {label} I {organik_mt1:.0f} kg,"
         parts.append(mt1)
     
     if urea_mt2 > 0 or npk_mt2 > 0 or npk_formula_mt2 > 0 or organik_mt2 > 0:
-        mt2 = f"*. Urea MT2 {urea_mt2:.0f} kg, NPK MT2 {npk_mt2:.0f} kg, NPK Formula MT2 {npk_formula_mt2:.0f} kg, Organik MT2 {organik_mt2:.0f} kg,"
+        mt2 = f"*. Urea {label} II {urea_mt2:.0f} kg, NPK {label} II {npk_mt2:.0f} kg, NPK Formula {label} II {npk_formula_mt2:.0f} kg, Organik {label} II {organik_mt2:.0f} kg,"
         parts.append(mt2)
     
     if urea_mt3 > 0 or npk_mt3 > 0 or npk_formula_mt3 > 0 or organik_mt3 > 0:
-        mt3 = f"*. Urea MT3 {urea_mt3:.0f} kg, NPK MT3 {npk_mt3:.0f} kg, NPK Formula MT3 {npk_formula_mt3:.0f} kg, Organik MT3 {organik_mt3:.0f} kg,"
+        mt3 = f"*. Urea {label} III {urea_mt3:.0f} kg, NPK {label} III {npk_mt3:.0f} kg, NPK Formula {label} III {npk_formula_mt3:.0f} kg, Organik {label} III {organik_mt3:.0f} kg,"
         parts.append(mt3)
     
     # Kios
@@ -759,6 +775,7 @@ def format_poktan_details_row(row):
         kom_unique = []
         for k in kom_list:
             k_clean = k.strip()
+            # Cek duplikasi case-insensitive
             if k_clean and k_clean.lower() not in [x.lower() for x in kom_unique]:
                 kom_unique.append(k_clean)
         
