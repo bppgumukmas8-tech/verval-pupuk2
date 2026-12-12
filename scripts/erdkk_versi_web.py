@@ -629,6 +629,9 @@ def send_email_notification(subject, message, is_success=True):
 # PROSES UTAMA (DIPERBAIKI)
 # ============================
 def main():
+    # --- PINDAHKAN GLOBAL KE SINI ---
+    global FOLDER_ID, SPREADSHEET_ID
+    # --------------------------------
     try:
         log = []
         all_dataframes = []
@@ -640,16 +643,17 @@ def main():
         print("=" * 60)
         print("🔍 MEMULAI PROSES REKAP DATA ERDKK - PIVOT VERSION")
         print("=" * 60)
+        
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis(gc)
+        # -----------------------------------------------
+        
         print(f"📁 Folder ID: {FOLDER_ID}")
         print(f"📊 Spreadsheet ID: {SPREADSHEET_ID}")
         print(f"📧 Email penerima: {', '.join(recipient_list)}")
         print()
 
-        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
-        global FOLDER_ID, SPREADSHEET_ID
-        FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis(gc)
-        # -----------------------------------------------
-        
+                
         # 1. Download semua Excel dari folder ERDKK
         excel_files = download_excel_files(FOLDER_ID)
         print(f"📁 Berhasil download {len(excel_files)} file Excel dari 31 kecamatan")
