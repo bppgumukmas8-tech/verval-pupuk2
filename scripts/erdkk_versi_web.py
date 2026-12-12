@@ -24,6 +24,42 @@ SPREADSHEET_ID = "1aEx7cgw1KIdpXo20dD3LnCHF6PWer1wWgT7H5YKSqlY"
 SHEET_NAME = "Hasil_Rekap"
 
 # ============================
+# FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
+# ============================
+def ambil_konfigurasi_dinamis(gc_client):
+    MASTER_CONFIG_ID = "1cEUp0-I5LAR3-FPt9xSsIO-fjwJQ-LMMeukqBh-FZWw"
+    print("🔍 Membaca konfigurasi dari Master Config...")
+    try:
+        master_sh = gc_client.open_by_key(MASTER_CONFIG_ID)
+        
+        # 1. Baca tahun di sheet 'pupuk' cell B1
+        sheet_pupuk = master_sh.worksheet("pupuk")
+        tahun_aktif = sheet_pupuk.cell(1, 2).value
+        
+        if not tahun_aktif:
+            raise ValueError("❌ Cell B1 di sheet 'pupuk' kosong. Harap isi tahun.")
+            
+        print(f"📅 Tahun aktif ditemukan: {tahun_aktif}")
+        
+        # 2. Buka sheet tahun dan ambil ID (B52, B53)
+        sheet_tahun = master_sh.worksheet(str(tahun_aktif))
+        folder_id = sheet_tahun.cell(52, 2).value
+        spreadsheet_id = sheet_tahun.cell(53, 2).value
+        
+        if not folder_id or not spreadsheet_id:
+            raise ValueError(f"❌ ID di cell B52 atau B53 pada sheet '{tahun_aktif}' kosong.")
+            
+        print(f"📁 FOLDER_ID: {folder_id}")
+        print(f"📊 SPREADSHEET_ID: {spreadsheet_id}")
+        
+        return folder_id, spreadsheet_id
+        
+    except gspread.exceptions.WorksheetNotFound as e:
+        raise ValueError(f"❌ Sheet tidak ditemukan. Pastikan sheet 'pupuk' dan '{tahun_aktif}' sudah dibuat. Detail: {e}")
+    except Exception as e:
+        raise ValueError(f"❌ Gagal membaca konfigurasi: {e}")
+
+# ============================
 # LOAD CREDENTIALS DAN KONFIGURASI EMAIL DARI SECRETS
 # ============================
 # Load Google credentials dari secret
@@ -93,59 +129,10 @@ def clean_nik(nik_value):
 # FUNGSI STANDARDISASI KOLOM
 # ============================
 def standardize_columns(df):
-    """
-    Standarisasi nama kolom untuk konsistensi berdasarkan header ERDKK
-    """
+    """Standarisasi nama kolom (Support MT & Periode Tanam)"""
     if df.empty:
         return df
     
-    # Mapping kolom berdasarkan header ERDKK yang Anda berikan
-    column_mapping = {
-        # Kolom utama
-        'nama penyuluh': 'Nama Penyuluh',
-        'kode desa': 'Kode Desa',
-        'kode kios pengecer': 'Kode Kios Pengecer',
-        'nama kios pengecer': 'Nama Kios Pengecer',
-        'gapoktan': 'Gapoktan',
-        'nama poktan': 'Nama Poktan',
-        'nama petani': 'Nama Petani',
-        'ktp': 'KTP',
-        'tempat lahir': 'Tempat Lahir',
-        'tanggal lahir': 'Tanggal Lahir',
-        'nama ibu kandung': 'Nama Ibu Kandung',
-        'alamat': 'Alamat',
-        'subsektor': 'Subsektor',
-        'nama desa': 'Nama Desa',
-        
-        # MT1
-        'komoditas mt1': 'Komoditas MT1',
-        'luas lahan (ha) mt1': 'Luas Lahan (Ha) MT1',
-        'pupuk urea (kg) mt1': 'Pupuk Urea (Kg) MT1',
-        'pupuk npk (kg) mt1': 'Pupuk NPK (Kg) MT1',
-        'pupuk npk formula (kg) mt1': 'Pupuk NPK Formula (Kg) MT1',
-        'pupuk organik (kg) mt1': 'Pupuk Organik (Kg) MT1',
-        'pupuk za (kg) mt1': 'Pupuk ZA (Kg) MT1',
-        
-        # MT2
-        'komoditas mt2': 'Komoditas MT2',
-        'luas lahan (ha) mt2': 'Luas Lahan (Ha) MT2',
-        'pupuk urea (kg) mt2': 'Pupuk Urea (Kg) MT2',
-        'pupuk npk (kg) mt2': 'Pupuk NPK (Kg) MT2',
-        'pupuk npk formula (kg) mt2': 'Pupuk NPK Formula (Kg) MT2',
-        'pupuk organik (kg) mt2': 'Pupuk Organik (Kg) MT2',
-        'pupuk za (kg) mt2': 'Pupuk ZA (Kg) MT2',
-        
-        # MT3
-        'komoditas mt3': 'Komoditas MT3',
-        'luas lahan (ha) mt3': 'Luas Lahan (Ha) MT3',
-        'pupuk urea (kg) mt3': 'Pupuk Urea (Kg) MT3',
-        'pupuk npk (kg) mt3': 'Pupuk NPK (Kg) MT3',
-        'pupuk npk formula (kg) mt3': 'Pupuk NPK Formula (Kg) MT3',
-        'pupuk organik (kg) mt3': 'Pupuk Organik (Kg) MT3',
-        'pupuk za (kg) mt3': 'Pupuk ZA (Kg) MT3',
-    }
-    
-    # Rename columns berdasarkan mapping
     new_columns = []
     for col in df.columns:
         if pd.isna(col):
@@ -154,24 +141,53 @@ def standardize_columns(df):
             
         col_lower = str(col).lower().strip()
         
-        if col_lower in column_mapping:
-            new_columns.append(column_mapping[col_lower])
-        else:
-            # Cari partial match
-            found = False
-            for key in column_mapping:
-                if key in col_lower:
-                    new_columns.append(column_mapping[key])
-                    found = True
-                    break
-            if not found:
+        # Mapping dasar
+        base_map = {
+            'nama penyuluh': 'Nama Penyuluh', 'kode desa': 'Kode Desa',
+            'kode kios pengecer': 'Kode Kios Pengecer', 'nama kios pengecer': 'Nama Kios Pengecer',
+            'gapoktan': 'Gapoktan', 'nama poktan': 'Nama Poktan', 'nama petani': 'Nama Petani',
+            'ktp': 'KTP', 'nik': 'KTP', 'tempat lahir': 'Tempat Lahir', 'tanggal lahir': 'Tanggal Lahir',
+            'nama ibu kandung': 'Nama Ibu Kandung', 'alamat': 'Alamat', 'subsektor': 'Subsektor',
+            'nama desa': 'Nama Desa'
+        }
+        
+        matched = False
+        for k, v in base_map.items():
+            if k == col_lower:
+                new_columns.append(v)
+                matched = True
+                break
+                
+        if not matched:
+            # Deteksi MT/Periode Tanam dan jenis pupuk/luas/komoditas
+            is_mt1 = bool(re.search(r'\b(mt1|mt 1|musim 1|periode tanam i|periode 1)\b', col_lower))
+            is_mt2 = bool(re.search(r'\b(mt2|mt 2|musim 2|periode tanam ii|periode 2)\b', col_lower))
+            is_mt3 = bool(re.search(r'\b(mt3|mt 3|musim 3|periode tanam iii|periode 3)\b', col_lower))
+            
+            mt_suffix = "MT1" if is_mt1 else "MT2" if is_mt2 else "MT3" if is_mt3 else ""
+            
+            if mt_suffix:
+                if 'komoditas' in col_lower or 'komoditi' in col_lower:
+                    new_columns.append(f'Komoditas {mt_suffix}')
+                elif 'luas' in col_lower:
+                    new_columns.append(f'Luas Lahan (Ha) {mt_suffix}')
+                elif 'urea' in col_lower:
+                    new_columns.append(f'Pupuk Urea (Kg) {mt_suffix}')
+                elif 'npk formula' in col_lower:
+                    new_columns.append(f'Pupuk NPK Formula (Kg) {mt_suffix}')
+                elif 'npk' in col_lower:
+                    new_columns.append(f'Pupuk NPK (Kg) {mt_suffix}')
+                elif 'organik' in col_lower:
+                    new_columns.append(f'Pupuk Organik (Kg) {mt_suffix}')
+                elif 'za' in col_lower:
+                    new_columns.append(f'Pupuk ZA (Kg) {mt_suffix}')
+                else:
+                    new_columns.append(col)
+            else:
                 new_columns.append(col)
     
     df.columns = new_columns
-    
-    # Hapus kolom duplikat jika ada
     df = df.loc[:, ~df.columns.duplicated()]
-    
     return df
 
 # ============================
@@ -244,33 +260,27 @@ def proses_data_pivot(dataframes_list):
     pivot_dict = {}
     
     # Header output sesuai permintaan - TANPA kolom luas lahan per MT
+    # Deteksi label waktu untuk header output
+    waktu_label = "MT"
+    if dataframes_list:
+        # Cek dataframe pertama untuk mendeteksi diksi
+        sample_cols = [str(c).lower() for c in dataframes_list[0].columns]
+        if any('periode tanam' in c for c in sample_cols):
+            waktu_label = "Periode Tanam"
+
+    # Header output sesuai permintaan
     output_header = [
-        'KTP',
-        'Nama Petani',
-        'Nama Poktan',
-        'Desa',
-        'Kecamatan',
-        'Nama Kios Pengecer',
-        'Komoditas',  # Kolom 7: Komoditas saja
-        'Rencana Tanam 1 Tahun (Ha)',  # Kolom 8: Total luas lahan
-        # MT1 - Pupuk saja
-        'Pupuk Urea (Kg) MT1',
-        'Pupuk NPK (Kg) MT1',
-        'Pupuk NPK Formula (Kg) MT1',
-        'Pupuk Organik (Kg) MT1',
-        'Pupuk ZA (Kg) MT1',
-        # MT2 - Pupuk saja (TANPA luas lahan)
-        'Pupuk Urea (Kg) MT2',
-        'Pupuk NPK (Kg) MT2',
-        'Pupuk NPK Formula (Kg) MT2',
-        'Pupuk Organik (Kg) MT2',
-        'Pupuk ZA (Kg) MT2',
-        # MT3 - Pupuk saja (TANPA luas lahan)
-        'Pupuk Urea (Kg) MT3',
-        'Pupuk NPK (Kg) MT3',
-        'Pupuk NPK Formula (Kg) MT3',
-        'Pupuk Organik (Kg) MT3',
-        'Pupuk ZA (Kg) MT3'
+        'KTP', 'Nama Petani', 'Nama Poktan', 'Desa', 'Kecamatan', 'Nama Kios Pengecer',
+        'Komoditas', 'Rencana Tanam 1 Tahun (Ha)',
+        # MT1
+        f'Pupuk Urea (Kg) {waktu_label} I', f'Pupuk NPK (Kg) {waktu_label} I', 
+        f'Pupuk NPK Formula (Kg) {waktu_label} I', f'Pupuk Organik (Kg) {waktu_label} I', f'Pupuk ZA (Kg) {waktu_label} I',
+        # MT2
+        f'Pupuk Urea (Kg) {waktu_label} II', f'Pupuk NPK (Kg) {waktu_label} II', 
+        f'Pupuk NPK Formula (Kg) {waktu_label} II', f'Pupuk Organik (Kg) {waktu_label} II', f'Pupuk ZA (Kg) {waktu_label} II',
+        # MT3
+        f'Pupuk Urea (Kg) {waktu_label} III', f'Pupuk NPK (Kg) {waktu_label} III', 
+        f'Pupuk NPK Formula (Kg) {waktu_label} III', f'Pupuk Organik (Kg) {waktu_label} III', f'Pupuk ZA (Kg) {waktu_label} III'
     ]
     
     hasil_rows = [output_header]
@@ -635,6 +645,11 @@ def main():
         print(f"📧 Email penerima: {', '.join(recipient_list)}")
         print()
 
+        # --- TAMBAHAN BARU: Ambil konfigurasi dinamis ---
+        global FOLDER_ID, SPREADSHEET_ID
+        FOLDER_ID, SPREADSHEET_ID = ambil_konfigurasi_dinamis(gc)
+        # -----------------------------------------------
+        
         # 1. Download semua Excel dari folder ERDKK
         excel_files = download_excel_files(FOLDER_ID)
         print(f"📁 Berhasil download {len(excel_files)} file Excel dari 31 kecamatan")
