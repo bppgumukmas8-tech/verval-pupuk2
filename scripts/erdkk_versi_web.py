@@ -22,6 +22,7 @@ FOLDER_ID = "13N5dLdHzAKff6g8RDRiHa7LFyZbdJUCJ"  # Folder Google Drive ERDKK
 SAVE_FOLDER = "data_erdkk"  # Folder lokal di runner
 SPREADSHEET_ID = "1aEx7cgw1KIdpXo20dD3LnCHF6PWer1wWgT7H5YKSqlY"
 SHEET_NAME = "Hasil_Rekap"
+WAKTU_LABEL_GLOBAL = "MT"
 
 # ============================
 # FUNGSI PEMBACA KONFIGURASI DINAMIS (BARU)
@@ -259,14 +260,8 @@ def proses_data_pivot(dataframes_list):
     # Dictionary untuk menyimpan data pivot per key (KTP + Poktan)
     pivot_dict = {}
     
-    # Header output sesuai permintaan - TANPA kolom luas lahan per MT
-    # Deteksi label waktu untuk header output
-    waktu_label = "MT"
-    if dataframes_list:
-        # Cek dataframe pertama untuk mendeteksi diksi
-        sample_cols = [str(c).lower() for c in dataframes_list[0].columns]
-        if any('periode tanam' in c for c in sample_cols):
-            waktu_label = "Periode Tanam"
+    # Header output menggunakan label global yang sudah dideteksi di main()
+    waktu_label = WAKTU_LABEL_GLOBAL
 
     # Header output sesuai permintaan
     output_header = [
@@ -310,7 +305,7 @@ def proses_data_pivot(dataframes_list):
                     'Nama Petani': row.get('Nama Petani', '') if not pd.isna(row.get('Nama Petani')) else '',
                     'Nama Poktan': poktan_value,
                     'Desa': row.get('Nama Desa', '') if not pd.isna(row.get('Nama Desa')) else '',
-                    'Kecamatan': row.get('Gapoktan', '') if not pd.isna(row.get('Gapoktan')) else '',  # Gunakan Gapoktan untuk Kecamatan
+                    'Kecamatan': str(row.get('Kecamatan', row.get('Gapoktan', ''))).strip() if pd.notna(row.get('Kecamatan', row.get('Gapoktan', ''))) else '',
                     'Nama Kios Pengecer': row.get('Nama Kios Pengecer', '') if not pd.isna(row.get('Nama Kios Pengecer')) else '',
                     
                     # Komoditas
@@ -669,6 +664,15 @@ def main():
                 # Baca file Excel
                 df = pd.read_excel(fpath, dtype=str)
                 print(f"   📊 Kolom yang ditemukan: {list(df.columns)}")
+                
+                # --- TAMBAHAN: Deteksi Diksi Waktu ---
+                global WAKTU_LABEL_GLOBAL
+                if file_count == 1: # Cek hanya di file pertama
+                    sample_cols = [str(c).lower() for c in df.columns]
+                    if any('periode tanam' in c for c in sample_cols):
+                        WAKTU_LABEL_GLOBAL = "Periode Tanam"
+                    print(f"   🏷️ Diksi terdeteksi dari file: {WAKTU_LABEL_GLOBAL}")
+                # ------------------------------------
                 
             except Exception as e:
                 print(f"   ❌ Gagal membaca file: {str(e)}")
