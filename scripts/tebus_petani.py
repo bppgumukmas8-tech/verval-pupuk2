@@ -220,6 +220,13 @@ def load_erdkk(drive):
 
     debug_df(df, "ERDKK")
     return df
+def col_letter_to_index(col_letter):
+    """Konversi huruf kolom Excel (A, B, ..., AI) ke index 0-based"""
+    col_letter = col_letter.upper()
+    index = 0
+    for char in col_letter:
+        index = index * 26 + (ord(char) - ord('A') + 1)
+    return index - 1
 
 def load_realisasi(drive):
     frames, tgl_inputs = [], []
@@ -263,26 +270,26 @@ def main():
         erdkk = load_erdkk(drive)
         realisasi, latest_input = load_realisasi(drive)
 
-                # 1. Filter data yang belum menebus
+        # 1. Filter data yang belum menebus
         belum = erdkk[~erdkk["NIK"].isin(set(realisasi["NIK"].dropna()))].copy()
 
-        # 2. Tentukan kolom Desa
-        kolom_desa = belum.columns[-1]
-        if kolom_desa != "Desa":
-            belum = belum.rename(columns={kolom_desa: "Desa"})
+        # 2. Ambil kolom berdasarkan posisi tetap (E = Kecamatan, AI = Desa)
+        idx_kec = col_letter_to_index('E')
+        idx_desa = col_letter_to_index('AI')
 
-        # 3. Tentukan kolom Kecamatan dengan prioritas
-        if 'Kecamatan' in belum.columns:
-            # Kasus 2027: Sudah ada kolom Kecamatan. 
-            # Jika ada Gapoktan, hapus agar tidak duplikat (meskipun Anda bilang tidak ada)
-            if 'Gapoktan' in belum.columns:
-                belum = belum.drop(columns=['Gapoktan'])
-        elif 'Gapoktan' in belum.columns:
-            # Kasus 2026: Hanya ada Gapoktan, rename menjadi Kecamatan
-            belum = belum.rename(columns={'Gapoktan': 'Kecamatan'})
-        else:
-            # Kasus ekstrem: Tidak ada keduanya, buat kolom baru
-            belum['Kecamatan'] = ""
+        # Ambil nama kolom aslinya berdasarkan index
+        col_name_kec = belum.columns[idx_kec]
+        col_name_desa = belum.columns[idx_desa]
+
+        # 3. Lakukan rename agar sesuai standar script (Kecamatan & Desa)
+        belum = belum.rename(columns={
+            col_name_kec: "Kecamatan",
+            col_name_desa: "Desa"
+        })
+        
+        # 4. (Opsional) Bersihkan kolom 'Gapoktan' jika masih ada agar tidak duplikat di dataframe
+        if 'Gapoktan' in belum.columns:
+            belum = belum.drop(columns=['Gapoktan'])
 
         # =========================
         # STATISTIK
