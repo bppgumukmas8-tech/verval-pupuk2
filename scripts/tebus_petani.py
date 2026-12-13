@@ -265,7 +265,7 @@ def main():
 
         belum = erdkk[~erdkk["NIK"].isin(set(realisasi["NIK"].dropna()))].copy()
 
-                kolom_desa = belum.columns[-1]
+        kolom_desa = belum.columns[-1]
         
         # --- PERBAIKAN: Cari Gapoktan ATAU Kecamatan ---
         kolom_kecamatan = find_column(belum, ["GAPOKTAN", "KECAMATAN"])
