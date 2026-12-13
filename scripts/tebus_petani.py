@@ -263,32 +263,26 @@ def main():
         erdkk = load_erdkk(drive)
         realisasi, latest_input = load_realisasi(drive)
 
+                # 1. Filter data yang belum menebus
         belum = erdkk[~erdkk["NIK"].isin(set(realisasi["NIK"].dropna()))].copy()
 
+        # 2. Tentukan kolom Desa
         kolom_desa = belum.columns[-1]
-        
-        # --- PERBAIKAN: Cari Gapoktan ATAU Kecamatan ---
-        kolom_kecamatan = find_column(belum, ["GAPOKTAN", "KECAMATAN"])
-        
-        # Siapkan dictionary untuk rename, pastikan tidak menimpa kolom yang sudah bernama sama
-        rename_dict = {}
-        
-        # Hanya rename desa jika belum bernama 'Desa'
         if kolom_desa != "Desa":
-            rename_dict[kolom_desa] = "Desa"
-            
-        # Hanya rename kecamatan jika kolom yang ditemukan BUKAN sudah bernama 'Kecamatan'
-        if kolom_kecamatan and kolom_kecamatan != "Kecamatan":
-            rename_dict[kolom_kecamatan] = "Kecamatan"
-            
-        # Jika ternyata kolom 'Kecamatan' sama sekali tidak ada, kita buat kolom baru kosong
-        if "Kecamatan" not in belum.columns and not kolom_kecamatan:
-            belum["Kecamatan"] = ""
-            
-        # Lakukan rename hanya jika ada yang perlu di-rename
-        if rename_dict:
-            belum = belum.rename(columns=rename_dict)
-        # -----------------------------------------------
+            belum = belum.rename(columns={kolom_desa: "Desa"})
+
+        # 3. Tentukan kolom Kecamatan dengan prioritas
+        if 'Kecamatan' in belum.columns:
+            # Kasus 2027: Sudah ada kolom Kecamatan. 
+            # Jika ada Gapoktan, hapus agar tidak duplikat (meskipun Anda bilang tidak ada)
+            if 'Gapoktan' in belum.columns:
+                belum = belum.drop(columns=['Gapoktan'])
+        elif 'Gapoktan' in belum.columns:
+            # Kasus 2026: Hanya ada Gapoktan, rename menjadi Kecamatan
+            belum = belum.rename(columns={'Gapoktan': 'Kecamatan'})
+        else:
+            # Kasus ekstrem: Tidak ada keduanya, buat kolom baru
+            belum['Kecamatan'] = ""
 
         # =========================
         # STATISTIK
