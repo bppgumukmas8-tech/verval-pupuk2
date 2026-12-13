@@ -265,13 +265,30 @@ def main():
 
         belum = erdkk[~erdkk["NIK"].isin(set(realisasi["NIK"].dropna()))].copy()
 
-        kolom_desa = belum.columns[-1]
-        kolom_kecamatan = find_column(belum, ["GAPOKTAN"])
-
-        belum.rename(
-            columns={kolom_desa: "Desa", kolom_kecamatan: "Kecamatan"},
-            inplace=True,
-        )
+                kolom_desa = belum.columns[-1]
+        
+        # --- PERBAIKAN: Cari Gapoktan ATAU Kecamatan ---
+        kolom_kecamatan = find_column(belum, ["GAPOKTAN", "KECAMATAN"])
+        
+        # Siapkan dictionary untuk rename, pastikan tidak menimpa kolom yang sudah bernama sama
+        rename_dict = {}
+        
+        # Hanya rename desa jika belum bernama 'Desa'
+        if kolom_desa != "Desa":
+            rename_dict[kolom_desa] = "Desa"
+            
+        # Hanya rename kecamatan jika kolom yang ditemukan BUKAN sudah bernama 'Kecamatan'
+        if kolom_kecamatan and kolom_kecamatan != "Kecamatan":
+            rename_dict[kolom_kecamatan] = "Kecamatan"
+            
+        # Jika ternyata kolom 'Kecamatan' sama sekali tidak ada, kita buat kolom baru kosong
+        if "Kecamatan" not in belum.columns and not kolom_kecamatan:
+            belum["Kecamatan"] = ""
+            
+        # Lakukan rename hanya jika ada yang perlu di-rename
+        if rename_dict:
+            belum = belum.rename(columns=rename_dict)
+        # -----------------------------------------------
 
         # =========================
         # STATISTIK
