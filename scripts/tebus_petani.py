@@ -273,24 +273,25 @@ def main():
         # 1. Filter data yang belum menebus
         belum = erdkk[~erdkk["NIK"].isin(set(realisasi["NIK"].dropna()))].copy()
 
-        # 2. Ambil nama kolom asli di posisi E dan AI
-        idx_kec = col_letter_to_index('E')  # Index 4
-        idx_desa = col_letter_to_index('AI') # Index 34
+        # 2. Ambil data dari posisi yang PASTI (E = Kecamatan, AI = Desa)
+        # Index E = 4, Index AI = 34
+        idx_kec = 4
+        idx_desa = 34
 
-        col_name_kec = belum.columns[idx_kec]
-        col_name_desa = belum.columns[idx_desa]
-
-        # 3. Ambil datanya, lalu bentuk DataFrame baru yang HANYA berisi Kecamatan & Desa
-        # Ini mencegah bentrok dengan kolom 'Kecamatan' bawaan Excel 2027
+        # 3. Buat DataFrame baru yang isinya HANYA Kecamatan dan Desa
         clean_belum = pd.DataFrame({
             'Kecamatan': belum.iloc[:, idx_kec],
             'Desa': belum.iloc[:, idx_desa]
         })
 
-        # 4. Buang SEMUA kolom lama yang berpotensi duplikat, lalu gabungkan dengan yang baru
-        # Kita drop kolom 'Kecamatan', 'Gapoktan', 'Nama Desa', 'Desa' (jika ada) dari data lama
+        # 4. Buang SEMUA kolom asli yang berpotensi duplikat, lalu gabungkan
         kolom_dibuang = ['Kecamatan', 'Gapoktan', 'Nama Desa', 'Desa']
-        belum = pd.concat([clean_belum, belum.drop(columns=kolom_dibuang, errors='ignore')], axis=1)
+        
+        # Pastikan kolom yang dibuang memang ada (errors='ignore')
+        belum = pd.concat([
+            clean_belum, 
+            belum.drop(columns=kolom_dibuang, errors='ignore')
+        ], axis=1)
 
         # =========================
         # STATISTIK
