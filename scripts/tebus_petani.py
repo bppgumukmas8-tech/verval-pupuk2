@@ -208,18 +208,34 @@ def download_excel(drive, file_id):
 # =====================================================
 def load_erdkk(drive):
     frames = []
+    
     for f in list_excel_files(drive, ERDKK_FOLDER_ID):
+        # Baca file satu per satu
         df = pd.read_excel(download_excel(drive, f["id"]), dtype=str)
+        
+        # 1. Standarisasi NIK
+        nik_col = find_column(df, ["KTP", "NIK"])
+        if nik_col:
+            df = df.rename(columns={nik_col: "NIK"})
+            
+        # 2. Standarisasi Kecamatan (Paksa Kolom E / Index 4 menjadi 'Kecamatan')
+        if len(df.columns) > 4:
+            col_e_name = df.columns[4]
+            df = df.rename(columns={col_e_name: "Kecamatan"})
+            
+        # 3. Standarisasi Desa (Paksa Kolom AI / Index 34 menjadi 'Desa')
+        if len(df.columns) > 34:
+            col_ai_name = df.columns[34]
+            df = df.rename(columns={col_ai_name: "Desa"})
+            
         frames.append(df)
 
-    df = pd.concat(frames, ignore_index=True)
-
-    nik_col = find_column(df, ["KTP", "NIK"])
-    df.rename(columns={nik_col: "NIK"}, inplace=True)
-    df["NIK"] = clean_nik(df["NIK"])
-
-    debug_df(df, "ERDKK")
-    return df
+    # Sekarang gabungkan. Karena header sudah diseragamkan, tidak akan ada pergeseran
+    df_final = pd.concat(frames, ignore_index=True)
+    df_final["NIK"] = clean_nik(df_final["NIK"])
+    
+    debug_df(df_final, "ERDKK")
+    return df_final
 def col_letter_to_index(col_letter):
     """Konversi huruf kolom Excel (A, B, ..., AI) ke index 0-based"""
     col_letter = col_letter.upper()
@@ -270,28 +286,11 @@ def main():
         erdkk = load_erdkk(drive)
         realisasi, latest_input = load_realisasi(drive)
 
-        # 1. Filter data yang belum menebus
+        # 1. Filter data yang belum menebus (Cukup satu baris ini saja)
         belum = erdkk[~erdkk["NIK"].isin(set(realisasi["NIK"].dropna()))].copy()
 
-        # 2. Ambil data dari posisi yang PASTI (E = Kecamatan, AI = Desa)
-        # Index E = 4, Index AI = 34
-        idx_kec = 4
-        idx_desa = 34
-
-        # 3. Buat DataFrame baru yang isinya HANYA Kecamatan dan Desa
-        clean_belum = pd.DataFrame({
-            'Kecamatan': belum.iloc[:, idx_kec],
-            'Desa': belum.iloc[:, idx_desa]
-        })
-
-        # 4. Buang SEMUA kolom asli yang berpotensi duplikat, lalu gabungkan
-        kolom_dibuang = ['Kecamatan', 'Gapoktan', 'Nama Desa', 'Desa']
-        
-        # Pastikan kolom yang dibuang memang ada (errors='ignore')
-        belum = pd.concat([
-            clean_belum, 
-            belum.drop(columns=kolom_dibuang, errors='ignore')
-        ], axis=1)
+        # Pastikan urutan kolom rapi
+        belum = belum[['Kecamatan', 'Desa', 'Nama Petani', 'NIK', 'Kode Kios Pengecer', 'Nama Kios Pengecer']]
 
         # =========================
         # STATISTIK
